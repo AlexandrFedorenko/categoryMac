@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/AlexandrFedorenko/categoryMac/releases/latest"><img src="https://img.shields.io/github/v/release/AlexandrFedorenko/categoryMac" alt="Latest release"></a>
   <a href="https://github.com/AlexandrFedorenko/categoryMac/actions/workflows/ci.yml"><img src="https://github.com/AlexandrFedorenko/categoryMac/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-blue" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-6-orange" alt="Swift 6">
@@ -51,7 +52,22 @@ It is a native SwiftUI app. It needs no special permissions and makes no network
 
 ## Installation
 
-There is no notarized release yet, so build it from source:
+### Download
+
+1. Download the latest **CategoryMac-*.dmg** from
+   [Releases](https://github.com/AlexandrFedorenko/categoryMac/releases/latest).
+2. Open it and drag **CategoryMac** to **Applications**.
+3. Open CategoryMac from Applications.
+
+CategoryMac is not notarized by Apple yet, so macOS blocks it the first time you open it:
+
+- **macOS 15 and later:** after the warning, open **System Settings › Privacy & Security**,
+  scroll down and click **Open Anyway** next to CategoryMac, then confirm.
+- **macOS 14:** right-click CategoryMac in Applications, choose **Open**, then **Open** again.
+
+You only need to do this once. Each release also lists SHA-256 checksums of its files.
+
+### Build from source
 
 ```bash
 git clone https://github.com/AlexandrFedorenko/categoryMac.git
@@ -142,6 +158,7 @@ language is missing a key that English has.
 swift build        # debug build
 swift test         # run the unit tests
 ./build.sh         # build the .app bundle into build/
+scripts/package.sh 1.0.0   # package build/CategoryMac.app as .dmg and .zip into dist/
 open Package.swift # open in Xcode
 ```
 
@@ -151,10 +168,21 @@ To watch the logs:
 log stream --predicate 'subsystem == "io.github.alexandrfedorenko.categorymac"'
 ```
 
+## Releasing
+
+Push a version tag. GitHub Actions runs the tests, builds the universal app, packages it and
+publishes a release with the `.dmg`, `.zip` and checksums:
+
+```bash
+git tag v1.1.0
+git push origin v1.1.0
+```
+
 ## Known limitations
 
-- Builds are signed ad hoc, not notarized. A copy downloaded from the internet (for example,
-  from a CI artifact) has to be opened once with right-click › **Open**.
+- Builds are signed ad hoc, not notarized, so macOS asks for confirmation the first time a
+  downloaded copy is opened (see [Download](#download)). Notarization requires a paid Apple
+  Developer account.
 
 ## License
 

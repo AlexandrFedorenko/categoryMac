@@ -1,0 +1,43 @@
+name: Release
+
+# Push a tag like v1.2.0 to build CategoryMac and publish it as a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        run: swift test
+
+      - name: Set version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" Resources/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER" Resources/Info.plist
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Package
+        run: scripts/package.sh "$VERSION"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/CategoryMac-$VERSION.dmg" \
+            "dist/CategoryMac-$VERSION.zip" \
+            dist/SHA256SUMS.txt \
+            --title "CategoryMac $VERSION" \
+            --notes-file .github/release-notes.md \
+            --generate-notes
