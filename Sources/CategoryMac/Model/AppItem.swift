@@ -16,11 +16,35 @@ struct AppItem: Identifiable, Hashable, Sendable {
 struct Folder: Identifiable, Codable, Hashable, Sendable {
     var id = UUID()
     var name: String
-    /// Identifiers of the apps in this folder (see `AppItem.id`).
+    /// Identifiers of the apps in this folder (see `AppItem.id`), in display order.
     var appIDs: [String]
 }
 
 /// Everything the user arranged by hand. Persisted as JSON by `LayoutStorage`.
-struct Layout: Codable, Equatable, Sendable {
+struct Layout: Equatable, Sendable {
     var folders: [Folder] = []
+    /// Custom order of the main grid. Empty means the default: folders, then apps, by name.
+    /// Items missing from this list (such as newly installed apps) are appended in default order.
+    var order: [GridItemID] = []
+}
+
+extension Layout: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case folders, order
+    }
+
+    /// Decodes leniently: files written by older versions have no `order`, and unknown order
+    /// entries are skipped rather than making the whole file unreadable.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        folders = try container.decodeIfPresent([Folder].self, forKey: .folders) ?? []
+        let rawOrder = try container.decodeIfPresent([String].self, forKey: .order) ?? []
+        order = rawOrder.compactMap(GridItemID.init(rawValue:))
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(folders, forKey: .folders)
+        try container.encode(order.map(\.rawValue), forKey: .order)
+    }
 }

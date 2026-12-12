@@ -1,43 +1,39 @@
 import SwiftUI
 
-/// An app icon with its name. Click to launch, drag to move, right-click for more.
+/// An app icon with its name. Click to launch, drag to rearrange, right-click for more.
 struct AppTile: View {
     @ObservedObject var store: LauncherStore
     let app: AppItem
-    /// Tiles inside an open folder don't accept drops (folders don't nest).
-    let isInFolder: Bool
-    var isHighlighted = false
+    /// The grid this tile is in; `nil` for search results, which can't be rearranged.
+    let dropContext: DropContext?
 
     @State private var isHovering = false
-    @State private var isDropTarget = false
+    @State private var dropZone: DropZone?
+
+    private var item: GridItemID { .app(app.id) }
+    private var isSelected: Bool { store.selection == item }
 
     var body: some View {
         VStack(spacing: 6) {
             icon
-                .scaleEffect(isDropTarget ? 1.12 : 1)
+                .scaleEffect(dropZone == .into ? 1.12 : 1)
             TileLabel(text: app.name)
         }
         .frame(width: GridMetrics.tileWidth)
         .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(.white.opacity(backgroundOpacity))
-        )
+        .tileBackground(isHovering: isHovering, isSelected: isSelected, isDropTarget: dropZone == .into)
+        .dropIndicator(dropZone)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .onTapGesture { store.launch(app) }
-        .draggable(app.id) { icon }
-        .dropDestination(for: String.self) { ids, _ in
-            guard !isInFolder, let dragged = ids.first, dragged != app.id else { return false }
-            store.combine(dragged, onto: app.id)
-            return true
-        } isTargeted: { isDropTarget = $0 && !isInFolder }
-        .animation(.easeOut(duration: 0.12), value: isDropTarget)
+        .launcherDraggable(item, store: store) { icon }
+        .modifier(TileDropTarget(store: store, target: item, context: dropContext, zone: $dropZone))
+        .animation(.easeOut(duration: 0.12), value: dropZone)
         .contextMenu { contextMenu }
         .help(app.name)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(app.name)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { store.launch(app) }
     }
 
@@ -46,11 +42,6 @@ struct AppTile: View {
             .resizable()
             .interpolation(.high)
             .frame(width: GridMetrics.iconSize, height: GridMetrics.iconSize)
-    }
-
-    private var backgroundOpacity: Double {
-        if isDropTarget { return 0.25 }
-        return isHovering || isHighlighted ? 0.12 : 0
     }
 
     @ViewBuilder
@@ -62,13 +53,32 @@ struct AppTile: View {
                 Button(folder.name) { store.move(app.id, to: folder.id) }
             }
             Divider()
-            Button("New Folder…") { store.createFolder(with: [app.id]) }
+            Button("New Folder…") { store.createFolder(with: [app.id], replacing: item) }
         }
         if currentFolder != nil {
             Button("Remove from Folder") { store.removeFromFolder(app.id) }
         }
         Divider()
         Button("Show in Finder") { store.revealInFinder(app) }
+    }
+}
+
+/// Attaches `TileDropDelegate` when the tile is in a grid that accepts drops.
+struct TileDropTarget: ViewModifier {
+    let store: LauncherStore
+    let target: GridItemID
+    let context: DropContext?
+    @Binding var zone: DropZone?
+
+    func body(content: Content) -> some View {
+        if let context {
+            content.onDrop(
+                of: [.launcherItem],
+                delegate: TileDropDelegate(store: store, target: target, context: context, zone: $zone)
+            )
+        } else {
+            content
+        }
     }
 }
 

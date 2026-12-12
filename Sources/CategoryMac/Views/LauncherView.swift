@@ -4,6 +4,7 @@ import SwiftUI
 struct LauncherView: View {
     @ObservedObject var store: LauncherStore
     @FocusState private var isSearchFocused: Bool
+    @State private var isBackgroundDropTarget = false
 
     var body: some View {
         ZStack {
@@ -13,18 +14,24 @@ struct LauncherView: View {
 
             VStack(spacing: 22) {
                 header
-                ScrollView {
-                    grid
-                        .padding(.horizontal, 40)
-                        .padding(.bottom, 60)
-                        .frame(maxWidth: GridMetrics.maxContentWidth)
-                        .frame(maxWidth: .infinity)
-                }
-                .scrollIndicators(.hidden)
-                // Dropping an app from a folder onto empty space takes it out of the folder.
-                .dropDestination(for: String.self) { ids, _ in
-                    ids.forEach(store.removeFromFolder)
-                    return true
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        grid
+                            .padding(.horizontal, 40)
+                            .padding(.bottom, 60)
+                            .frame(maxWidth: GridMetrics.maxContentWidth)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .scrollIndicators(.hidden)
+                    // Dropping an app from a folder onto empty space takes it out of the folder.
+                    .onDrop(
+                        of: [.launcherItem],
+                        delegate: BackgroundDropDelegate(store: store, isTargeted: $isBackgroundDropTarget)
+                    )
+                    .onChange(of: store.selection) { _, selection in
+                        guard store.openFolderID == nil, let selection else { return }
+                        withAnimation { proxy.scrollTo(selection) }
+                    }
                 }
             }
             .padding(.top, 14)
@@ -58,7 +65,6 @@ struct LauncherView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(.white)
                 .focused($isSearchFocused)
-                .onSubmit(store.launchFirstSearchResult)
             if !store.search.isEmpty {
                 Button { store.search = "" } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -77,18 +83,11 @@ struct LauncherView: View {
     private var optionsMenu: some View {
         Menu {
             Button("Sort into Categories Automatically", action: store.autoCategorize)
+            Button("Sort Alphabetically", action: store.sortAlphabetically)
             Button("New Empty Folder") { store.createFolder() }
-            Divider()
-            Toggle("Hide Window After Opening an App", isOn: $store.hideAfterLaunch)
-            Toggle("Hide Window When Switching to Another App", isOn: $store.hideOnDeactivate)
-            Toggle("Launch at Login", isOn: Binding(
-                get: { store.launchAtLogin },
-                set: { store.launchAtLogin = $0 }
-            ))
-            Divider()
             Button("Refresh App List", action: store.reload)
-            Button("Delete All Folders", role: .destructive, action: store.deleteAllFolders)
             Divider()
+            Button("Settings…") { NSApp.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) }
             Button("Quit CategoryMac") { NSApp.terminate(nil) }
         } label: {
             Image(systemName: "ellipsis.circle")
@@ -107,13 +106,16 @@ struct LauncherView: View {
     private var grid: some View {
         if store.search.isEmpty {
             LazyVGrid(columns: GridMetrics.columns, spacing: GridMetrics.rowSpacing) {
-                ForEach(store.sortedFolders) { folder in
-                    FolderTile(store: store, folder: folder)
-                }
-                ForEach(store.unfiledApps) { app in
-                    AppTile(store: store, app: app, isInFolder: false)
+                ForEach(store.topLevelEntries) { entry in
+                    switch entry {
+                    case .folder(let folder):
+                        FolderTile(store: store, folder: folder).id(entry.id)
+                    case .app(let app):
+                        AppTile(store: store, app: app, dropContext: .topLevel).id(entry.id)
+                    }
                 }
             }
+            .reportColumnCount { store.gridColumns = $0 }
         } else {
             let results = store.searchResults
             if results.isEmpty {
@@ -123,10 +125,10 @@ struct LauncherView: View {
             } else {
                 LazyVGrid(columns: GridMetrics.columns, spacing: GridMetrics.rowSpacing) {
                     ForEach(results) { app in
-                        // The first result is what Return launches.
-                        AppTile(store: store, app: app, isInFolder: false, isHighlighted: app.id == results.first?.id)
+                        AppTile(store: store, app: app, dropContext: nil).id(GridItemID.app(app.id))
                     }
                 }
+                .reportColumnCount { store.gridColumns = $0 }
             }
         }
     }

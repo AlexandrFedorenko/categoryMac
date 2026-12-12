@@ -27,12 +27,16 @@ It is a native SwiftUI app. It needs no special permissions and makes no network
 
 - **All apps in one grid.** Finds apps in `/Applications`, `/System/Applications`,
   `~/Applications` and their subfolders, including iPhone and iPad apps on Apple silicon.
-- **Folders.** Drop one app onto another to create a folder, drop apps onto a folder to add
-  them, or drag them out to take them out again. Click a folder's name to rename it.
+- **Folders.** Drop one app onto the middle of another to create a folder, drop apps onto a
+  folder to add them, or drag them out to take them out again. Click a folder's name to rename it.
+- **Your own order.** Drag an icon to the edge of another to place it there, in the main grid
+  and inside folders. Folders can be moved too. **Sort Alphabetically** restores the default.
 - **Automatic sorting.** One click sorts apps into folders by their App Store category.
-- **Search.** Start typing to filter by app name, category or folder name. Press Return to
-  open the first result.
-- **Global shortcut.** <kbd>⌥ Space</kbd> shows or hides the launcher from anywhere.
+- **Search.** Start typing to filter by app name, category or folder name. The best match is
+  selected, so Return opens it.
+- **Keyboard navigation.** Arrow keys move the selection, Return opens the app or folder,
+  Esc goes back.
+- **Global shortcut.** <kbd>⌥ Space</kbd> by default; record any other combination in Settings.
 - **A standard window.** Close, minimize, resize or go full screen. Size and position are
   remembered.
 - **Speaks your language.** The interface follows the macOS language: English, Russian or
@@ -58,30 +62,45 @@ cd categoryMac
 This builds a universal (Apple silicon + Intel) `CategoryMac.app`, copies it to
 `/Applications` and opens it. Run `./build.sh` without arguments to build into `build/` only.
 
-To start CategoryMac automatically, turn on **Launch at Login** in the **⋯** menu.
-Do this from the copy in `/Applications`.
+To start CategoryMac automatically, turn on **Launch at Login** in Settings
+(<kbd>⌘ ,</kbd>). Do this from the copy in `/Applications`.
 
 ## Usage
 
 | Action | How |
 | --- | --- |
-| Show or hide the launcher | <kbd>⌥ Space</kbd> or click the Dock icon |
+| Show or hide the launcher | <kbd>⌥ Space</kbd> (configurable) or click the Dock icon |
 | Search | Start typing |
-| Open the first search result | <kbd>Return</kbd> |
+| Move the selection | <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> |
+| Open the selected app or folder | <kbd>Return</kbd> |
 | Go back: close folder, clear search, hide | <kbd>Esc</kbd> |
-| Create a folder | Drag an app onto another app |
-| Add to a folder | Drag an app onto a folder, or right-click › **Move to Folder** |
+| Rearrange | Drag an icon to the left or right edge of another icon |
+| Create a folder | Drag an app onto the middle of another app |
+| Add to a folder | Drag an app onto the middle of a folder, or right-click › **Move to Folder** |
 | Take out of a folder | Drag the app outside the open folder, or right-click › **Remove from Folder** |
 | Rename a folder | Open it and click its name |
 | Sort automatically | **⋯** › **Sort into Categories Automatically** |
+| Restore alphabetical order | **⋯** › **Sort Alphabetically** |
+| Settings | <kbd>⌘ ,</kbd> or **⋯** › **Settings…** |
 | Minimize / full screen / close window | <kbd>⌘ M</kbd> / <kbd>⌃ ⌘ F</kbd> / <kbd>⌘ W</kbd> |
 
 Closing the window keeps CategoryMac running, so the shortcut keeps working.
 Quit it with <kbd>⌘ Q</kbd>.
 
+## Settings
+
+| Setting | Default |
+| --- | --- |
+| Launch at Login | Off |
+| Hide Window After Opening an App | On |
+| Hide Window When Switching to Another App | Off |
+| Keyboard Shortcut | <kbd>⌥ Space</kbd>. Click it and press a new combination with ⌘, ⌥ or ⌃; clear it to turn the shortcut off. |
+
+If another app already uses the shortcut you choose, Settings says so.
+
 ## Data and privacy
 
-- Folders are stored in `~/Library/Application Support/CategoryMac/layout.json`.
+- Folders and the order of the grid are stored in `~/Library/Application Support/CategoryMac/layout.json`.
   If that file is ever unreadable, it is moved aside as `layout.unreadable-<timestamp>.json`
   instead of being overwritten, so nothing is lost.
 - Preferences are stored in the standard user defaults
@@ -95,8 +114,9 @@ Quit it with <kbd>⌘ Q</kbd>.
 ```
 Sources/CategoryMac/
 ├── App/      Entry point, app delegate, menu bar, global hotkey
-├── Model/    App scanning, categories, folder logic (LauncherStore), persistence, logging
-└── Views/    SwiftUI views: grid, app and folder tiles, open folder, icon cache
+├── Model/    App scanning, categories, layout and selection (LauncherStore), settings,
+│             shortcuts, persistence, logging
+└── Views/    SwiftUI views: grid, tiles, open folder, drag and drop, Settings window
 Tests/CategoryMacTests/   Unit tests for the store, scanner, categories and storage
 Resources/                Info.plist, app icon, translations (Localization/*.lproj)
 scripts/make_icon.swift   Draws the icon at every size
@@ -133,10 +153,6 @@ log stream --predicate 'subsystem == "io.github.alexandrfedorenko.categorymac"'
 
 ## Known limitations
 
-- Apps inside the grid and inside folders are sorted alphabetically. Manual ordering is not
-  supported yet.
-- The shortcut is fixed to <kbd>⌥ Space</kbd>. If another app already uses it, CategoryMac
-  logs a warning and you can still open it from the Dock.
 - Builds are signed ad hoc, not notarized. A copy downloaded from the internet (for example,
   from a CI artifact) has to be opened once with right-click › **Open**.
 

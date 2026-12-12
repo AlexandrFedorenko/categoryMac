@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// A folder in the main grid: a 3×3 preview of its apps. Click to open, drop apps onto it.
+/// A folder in the main grid: a 3×3 preview of its apps. Click to open, drag to rearrange,
+/// drop apps onto it to add them.
 struct FolderTile: View {
     @ObservedObject var store: LauncherStore
     let folder: Folder
 
     @State private var isHovering = false
-    @State private var isDropTarget = false
+    @State private var dropZone: DropZone?
 
     private static let previewIconSize: CGFloat = 18
     private static let previewColumns = Array(
@@ -14,23 +15,25 @@ struct FolderTile: View {
         count: 3
     )
 
+    private var item: GridItemID { .folder(folder.id) }
+    private var isSelected: Bool { store.selection == item }
+
     var body: some View {
         VStack(spacing: 6) {
             preview
-                .scaleEffect(isDropTarget ? 1.12 : 1)
+                .scaleEffect(dropZone == .into ? 1.12 : 1)
             TileLabel(text: displayName, weight: .medium)
         }
         .frame(width: GridMetrics.tileWidth)
         .padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(isHovering ? 0.12 : 0)))
+        .tileBackground(isHovering: isHovering, isSelected: isSelected, isDropTarget: false)
+        .dropIndicator(dropZone)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .onTapGesture(perform: open)
-        .dropDestination(for: String.self) { ids, _ in
-            ids.forEach { store.move($0, to: folder.id) }
-            return true
-        } isTargeted: { isDropTarget = $0 }
-        .animation(.easeOut(duration: 0.12), value: isDropTarget)
+        .launcherDraggable(item, store: store) { preview }
+        .modifier(TileDropTarget(store: store, target: item, context: .topLevel, zone: $dropZone))
+        .animation(.easeOut(duration: 0.12), value: dropZone)
         .contextMenu {
             Button("Open", action: open)
             Button("Rename") {
@@ -44,7 +47,7 @@ struct FolderTile: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Folder \(displayName)")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { open() }
     }
 
@@ -55,7 +58,7 @@ struct FolderTile: View {
     private var preview: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 18)
-                .fill(.white.opacity(isDropTarget ? 0.4 : 0.2))
+                .fill(.white.opacity(dropZone == .into ? 0.4 : 0.2))
             LazyVGrid(columns: Self.previewColumns, spacing: 4) {
                 ForEach(store.apps(in: folder).prefix(9)) { app in
                     Image(nsImage: IconCache.shared.icon(for: app.url))
@@ -69,6 +72,6 @@ struct FolderTile: View {
     }
 
     private func open() {
-        store.openFolderID = folder.id
+        store.openFolder(folder.id)
     }
 }

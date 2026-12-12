@@ -3,9 +3,9 @@ import AppKit
 /// Builds the menu bar. The Edit menu is required for ⌘C/⌘V/⌘A to work in text fields.
 @MainActor
 enum MainMenu {
-    static func make(showLauncher: Selector) -> NSMenu {
+    static func make(showLauncher: Selector, showSettings: Selector) -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(submenu: appMenu(showLauncher: showLauncher))
+        menu.addItem(submenu: appMenu(showLauncher: showLauncher, showSettings: showSettings))
         menu.addItem(submenu: editMenu())
         let window = windowMenu()
         menu.addItem(submenu: window)
@@ -13,9 +13,10 @@ enum MainMenu {
         return menu
     }
 
-    private static func appMenu(showLauncher: Selector) -> NSMenu {
+    private static func appMenu(showLauncher: Selector, showSettings: Selector) -> NSMenu {
         let menu = NSMenu(title: "CategoryMac")
         menu.addItem(withTitle: String(localized: "Show CategoryMac"), action: showLauncher, keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Settings…"), action: showSettings, keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Hide CategoryMac"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         menu.addItem(withTitle: String(localized: "Quit CategoryMac"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

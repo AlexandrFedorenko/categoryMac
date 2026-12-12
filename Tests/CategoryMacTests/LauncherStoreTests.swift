@@ -6,6 +6,7 @@ final class LauncherStoreTests: XCTestCase {
     private var directory: URL!
     private var defaults: UserDefaults!
     private var suiteName: String!
+    private var launched: [String] = []
 
     private let xcode = AppItem(id: "com.apple.dt.Xcode", name: "Xcode", url: URL(filePath: "/Applications/Xcode.app"), category: "Developer Tools")
     private let terminal = AppItem(id: "com.apple.Terminal", name: "Terminal", url: URL(filePath: "/System/Applications/Utilities/Terminal.app"), category: "Utilities")
@@ -29,7 +30,8 @@ final class LauncherStoreTests: XCTestCase {
 
     private func makeStore(apps: [AppItem]? = nil) async -> LauncherStore {
         let installed = apps ?? [safari, terminal, vsCode, xcode]
-        let store = LauncherStore(storage: storage, defaults: defaults, scanner: { installed })
+        let store = LauncherStore(storage: storage, settings: AppSettings(defaults: defaults), scanner: { installed })
+        store.openApplication = { [weak self] app in self?.launched.append(app.id) }
         await store.refresh()
         return store
     }
@@ -161,19 +163,6 @@ final class LauncherStoreTests: XCTestCase {
 
         XCTAssertEqual(relaunched.folders.first?.appIDs.count, 2)
         XCTAssertEqual(relaunched.apps(in: relaunched.folders[0]).map(\.id), [safari.id])
-    }
-
-    func testPreferencesPersist() async {
-        let store = await makeStore()
-        XCTAssertTrue(store.hideAfterLaunch)
-        XCTAssertFalse(store.hideOnDeactivate)
-
-        store.hideAfterLaunch = false
-        store.hideOnDeactivate = true
-
-        let relaunched = await makeStore()
-        XCTAssertFalse(relaunched.hideAfterLaunch)
-        XCTAssertTrue(relaunched.hideOnDeactivate)
     }
 
     // MARK: - Search and Escape

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// An open folder: editable name and its apps. Drag an app outside the panel to take it out.
+/// An open folder: editable name and its apps. Drag apps to reorder them, or outside the
+/// panel to take them out.
 struct FolderOverlay: View {
     @ObservedObject var store: LauncherStore
     let folder: Folder
@@ -14,16 +15,18 @@ struct FolderOverlay: View {
         ZStack {
             Color.black.opacity(isOutsideDropTarget ? 0.45 : 0.35)
                 .ignoresSafeArea()
-                .onTapGesture { store.openFolderID = nil }
-                .dropDestination(for: String.self) { ids, _ in
-                    ids.forEach(store.removeFromFolder)
-                    return true
-                } isTargeted: { isOutsideDropTarget = $0 }
+                .onTapGesture { store.closeFolder() }
+                .onDrop(
+                    of: [.launcherItem],
+                    delegate: BackgroundDropDelegate(store: store, isTargeted: $isOutsideDropTarget)
+                )
 
             panel
         }
         .onAppear(perform: focusNameIfRequested)
         .onChange(of: store.folderPendingRename) { focusNameIfRequested() }
+        .onChange(of: isNameFocused) { _, focused in store.isEditingFolderName = focused }
+        .onDisappear { store.isEditingFolderName = false }
     }
 
     private var panel: some View {
@@ -46,16 +49,23 @@ struct FolderOverlay: View {
                     .foregroundStyle(.white.opacity(0.7))
                     .padding(40)
             } else {
-                ScrollView {
-                    LazyVGrid(columns: GridMetrics.columns, spacing: 22) {
-                        ForEach(apps) { app in
-                            AppTile(store: store, app: app, isInFolder: true)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVGrid(columns: GridMetrics.columns, spacing: 22) {
+                            ForEach(apps) { app in
+                                AppTile(store: store, app: app, dropContext: .folder(folder.id))
+                                    .id(GridItemID.app(app.id))
+                            }
                         }
+                        .reportColumnCount { store.folderGridColumns = $0 }
+                        .padding(.horizontal, 10)
                     }
-                    .padding(.horizontal, 10)
+                    .scrollIndicators(.hidden)
+                    .frame(maxHeight: 520)
+                    .onChange(of: store.selection) { _, selection in
+                        if let selection { withAnimation { proxy.scrollTo(selection) } }
+                    }
                 }
-                .scrollIndicators(.hidden)
-                .frame(maxHeight: 520)
             }
         }
         .padding(28)

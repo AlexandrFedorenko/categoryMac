@@ -12,13 +12,7 @@ final class HotKey {
     private var hotKeyRef: EventHotKeyRef?
     private var eventHandlerRef: EventHandlerRef?
 
-    /// `false` if another app already owns the same shortcut.
-    private(set) var isRegistered = false
-
-    /// - Parameters:
-    ///   - keyCode: A virtual key code such as `kVK_Space`.
-    ///   - modifiers: Carbon modifier flags such as `optionKey | cmdKey`.
-    init(keyCode: UInt32, modifiers: UInt32, handler: @escaping () -> Void) {
+    init(handler: @escaping () -> Void) {
         precondition(Self.handler == nil, "Only one HotKey is supported")
         Self.handler = handler
 
@@ -31,19 +25,30 @@ final class HotKey {
             MainActor.assumeIsolated { HotKey.handler?() }
             return noErr
         }, 1, &eventType, nil, &eventHandlerRef)
-
-        let id = EventHotKeyID(signature: OSType(0x4354_4D43), id: 1) // 'CTMC'
-        let status = RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), 0, &hotKeyRef)
-        isRegistered = status == noErr
     }
 
-    /// Releases the shortcut. The hotkey normally lives as long as the app.
-    func unregister() {
-        if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
+    /// Registers `shortcut`, replacing the previous one; `nil` turns the hotkey off.
+    /// - Returns: `false` if another app already owns the shortcut.
+    @discardableResult
+    func register(_ shortcut: Shortcut?) -> Bool {
+        if let hotKeyRef {
+            UnregisterEventHotKey(hotKeyRef)
+            self.hotKeyRef = nil
+        }
+        guard let shortcut else { return true }
+
+        let id = EventHotKeyID(signature: OSType(0x4354_4D43), id: 1) // 'CTMC'
+        let status = RegisterEventHotKey(
+            shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &hotKeyRef
+        )
+        return status == noErr
+    }
+
+    /// Unregisters the hotkey and removes the event handler.
+    func invalidate() {
+        register(nil)
         if let eventHandlerRef { RemoveEventHandler(eventHandlerRef) }
-        hotKeyRef = nil
         eventHandlerRef = nil
-        isRegistered = false
         Self.handler = nil
     }
 }

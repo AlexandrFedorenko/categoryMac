@@ -1,34 +1,41 @@
 import AppKit
 import Carbon.HIToolbox
+import Combine
 import SwiftUI
 
-/// Owns the launcher window, the global hotkey and the app lifecycle.
+/// Owns the windows, the global hotkey, keyboard handling and the app lifecycle.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let store = LauncherStore()
+    private let settings = AppSettings()
+    private lazy var store = LauncherStore(settings: settings)
     private var window: NSWindow!
+    private var settingsWindow: NSWindow?
     private var hotKey: HotKey?
-    private var escapeMonitor: Any?
+    private var keyMonitor: Any?
+    private var subscriptions = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = MainMenu.make(showLauncher: #selector(showLauncher))
+        NSApp.mainMenu = MainMenu.make(
+            showLauncher: #selector(showLauncher),
+            showSettings: #selector(showSettings(_:))
+        )
         window = makeWindow()
         store.onRequestHide = { [weak self] in self?.hide() }
 
-        hotKey = HotKey(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)) { [weak self] in
-            self?.toggle()
-        }
-        if hotKey?.isRegistered != true {
-            Log.app.error("⌥Space is already used by another app; the global shortcut is unavailable")
-        }
+        hotKey = HotKey { [weak self] in self?.toggle() }
+        // Re-register whenever the shortcut changes; suspend it while a new one is recorded.
+        settings.$shortcut
+            .combineLatest(settings.$isRecordingShortcut)
+            .sink { [weak self] shortcut, isRecording in
+                MainActor.assumeIsolated { self?.updateHotKey(shortcut, isRecording: isRecording) }
+            }
+            .store(in: &subscriptions)
 
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == UInt16(kVK_Escape) else { return event }
-            // Local monitors run on the main thread.
-            let handled = MainActor.assumeIsolated { () -> Bool in
-                guard let self, self.window.isKeyWindow else { return false }
-                self.store.handleEscape()
-                return true
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let keyCode = Int(event.keyCode)
+            let hasModifiers = !event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+            let handled = MainActor.assumeIsolated {
+                self?.handleKey(keyCode, hasModifiers: hasModifiers) ?? false
             }
             return handled ? nil : event
         }
@@ -37,8 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        hotKey?.unregister()
-        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+        hotKey?.invalidate()
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
     }
 
     /// Clicking the Dock icon brings the window back.
@@ -51,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationDidResignActive(_ notification: Notification) {
-        guard store.hideOnDeactivate,
+        guard settings.hideOnDeactivate,
               window.isVisible,
               !window.styleMask.contains(.fullScreen) else { return }
         hide()
@@ -64,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func toggle() {
-        if NSApp.isActive && isOnScreen { hide() } else { show() }
+        if NSApp.isActive && isOnScreen && window.isKeyWindow { hide() } else { show() }
     }
 
     private func show() {
@@ -82,7 +89,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showLauncher() { show() }
 
-    // MARK: - Window
+    @objc func showSettings(_ sender: Any?) {
+        let settingsWindow = self.settingsWindow ?? makeSettingsWindow()
+        self.settingsWindow = settingsWindow
+        NSApp.activate()
+        settingsWindow.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: - Keyboard
+
+    /// Arrow keys, Return and Escape in the launcher window.
+    private func handleKey(_ keyCode: Int, hasModifiers: Bool) -> Bool {
+        guard window.isKeyWindow, !hasModifiers else { return false }
+        switch keyCode {
+        case kVK_Escape:
+            store.handleEscape()
+            return true
+        case kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow:
+            guard !store.isEditingFolderName else { return false }
+            let direction: MoveDirection = switch keyCode {
+            case kVK_LeftArrow: .left
+            case kVK_RightArrow: .right
+            case kVK_UpArrow: .up
+            default: .down
+            }
+            store.moveSelection(direction)
+            return true
+        case kVK_Return, kVK_ANSI_KeypadEnter:
+            guard !store.isEditingFolderName else { return false }
+            store.activateSelection()
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func updateHotKey(_ shortcut: Shortcut?, isRecording: Bool) {
+        guard let hotKey else { return }
+        let registered = hotKey.register(isRecording ? nil : shortcut)
+        guard !isRecording else { return }
+        settings.isShortcutUnavailable = !registered
+        if !registered, let shortcut {
+            Log.app.error("Shortcut \(shortcut.displayString, privacy: .public) is used by another app")
+        }
+    }
+
+    // MARK: - Windows
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
@@ -102,6 +154,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("LauncherWindow") // Remember size and position.
         window.contentView = NSHostingView(rootView: LauncherView(store: store))
+        return window
+    }
+
+    private func makeSettingsWindow() -> NSWindow {
+        let hostingView = NSHostingView(rootView: SettingsView(settings: settings, store: store))
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: hostingView.fittingSize),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = String(localized: "Settings")
+        window.contentView = hostingView
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.center()
         return window
     }
 
