@@ -6,8 +6,6 @@
 
 <p align="center">
   A Launchpad-style app launcher for macOS with your own folders.
-  <br>
-  <a href="README.ru.md">Русская версия</a>
 </p>
 
 <p align="center">
