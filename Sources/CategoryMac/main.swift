@@ -2,11 +2,8 @@ import AppKit
 import Carbon
 import SwiftUI
 
-/// Окно без рамки на весь экран, как был Launchpad.
-final class LauncherWindow: NSWindow {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
-}
+/// Обычное окно со стандартными кнопками: закрыть, свернуть, на весь экран.
+final class LauncherWindow: NSWindow {}
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -19,17 +16,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         buildMenu()
 
         window = LauncherWindow(
-            contentRect: NSScreen.main?.frame ?? .zero,
-            styleMask: [.borderless, .fullSizeContentView],
+            contentRect: defaultFrame(),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
+        window.title = "CategoryMac"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.hasShadow = false
-        window.level = .floating
-        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.minSize = NSSize(width: 520, height: 420)
+        window.collectionBehavior = [.fullScreenPrimary]
         window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        // Запоминаем размер и положение окна между запусками.
+        window.setFrameAutosaveName("LauncherWindow")
         window.delegate = self
         window.contentView = NSHostingView(rootView: LauncherView(store: store))
 
@@ -58,37 +60,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
-    func windowDidResignKey(_ notification: Notification) {
-        // Кликнули в другое приложение — прячемся (кроме отладочного режима --stay).
-        if CommandLine.arguments.contains("--stay") { return }
-        if window.isVisible { window.orderOut(nil) }
+    func applicationDidResignActive(_ notification: Notification) {
+        // По желанию: прятаться, когда переключились на другое приложение.
+        guard store.hideOnDeactivate, window.isVisible, !window.styleMask.contains(.fullScreen) else { return }
+        NSApp.hide(nil)
     }
 
     func toggle() {
-        if window.isVisible && window.isKeyWindow { hide() } else { show() }
+        let onScreen = window.isVisible && !window.isMiniaturized && !NSApp.isHidden
+        if NSApp.isActive && onScreen { hide() } else { show() }
     }
 
     func show() {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-        if let screen { window.setFrame(screen.frame, display: false) }
-
-        store.prepareForShow()
-        window.alphaValue = 0
+        let wasOnScreen = window.isVisible && !window.isMiniaturized && !NSApp.isHidden
+        if !wasOnScreen { store.prepareForShow() }
+        NSApp.unhide(nil)
+        if window.isMiniaturized { window.deminiaturize(nil) }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.15
-            window.animator().alphaValue = 1
-        }
     }
 
+    /// Спрятать и вернуть фокус приложению, которое было активно до нас.
     func hide() {
-        guard window.isVisible else { return }
-        if CommandLine.arguments.contains("--stay") { return }
-        window.orderOut(nil)
-        // Вернуть фокус приложению, которое было активно до нас.
         NSApp.hide(nil)
+    }
+
+    private func defaultFrame() -> NSRect {
+        let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let w = min(1180, visible.width * 0.85), h = min(820, visible.height * 0.85)
+        return NSRect(x: visible.midX - w / 2, y: visible.midY - h / 2, width: w, height: h)
     }
 
     private func buildMenu() {
@@ -113,6 +113,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         edit.addItem(withTitle: "Выбрать все", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let win = NSMenu(title: "Окно")
+        win.addItem(withTitle: "Свернуть", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: "Масштаб", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        let fs = win.addItem(withTitle: "Во весь экран", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fs.keyEquivalentModifierMask = [.command, .control]
+        win.addItem(.separator())
+        win.addItem(withTitle: "Закрыть окно", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowItem.submenu = win
+        main.addItem(windowItem)
+        NSApp.windowsMenu = win
 
         NSApp.mainMenu = main
     }

@@ -14,7 +14,6 @@ struct LauncherView: View {
             VisualEffectBackground()
                 .overlay(Color.black.opacity(0.28))
                 .ignoresSafeArea()
-                .onTapGesture { store.onHide?() }
 
             VStack(spacing: 22) {
                 header
@@ -32,7 +31,7 @@ struct LauncherView: View {
                     return true
                 }
             }
-            .padding(.top, 56)
+            .padding(.top, 14)
 
             if let folder = store.folder(id: store.openFolderID) {
                 FolderOverlay(store: store, folder: folder)
@@ -71,6 +70,9 @@ struct LauncherView: View {
             Menu {
                 Button("Разложить по категориям автоматически") { store.autoCategorize() }
                 Button("Новая пустая папка") { store.newFolder(with: []) }
+                Divider()
+                Toggle("Прятать окно после запуска приложения", isOn: $store.hideAfterLaunch)
+                Toggle("Прятать окно при переключении на другое приложение", isOn: $store.hideOnDeactivate)
                 Divider()
                 Toggle("Запускать при входе в систему", isOn: Binding(
                     get: { store.launchAtLogin },

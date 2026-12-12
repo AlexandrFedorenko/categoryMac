@@ -17,6 +17,15 @@ final class LauncherStore: ObservableObject {
 
     var onHide: (() -> Void)?
 
+    /// Прятать окно после запуска приложения (как Launchpad).
+    @Published var hideAfterLaunch: Bool = UserDefaults.standard.object(forKey: "hideAfterLaunch") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(hideAfterLaunch, forKey: "hideAfterLaunch") }
+    }
+    /// Прятать окно при переключении на другое приложение.
+    @Published var hideOnDeactivate: Bool = UserDefaults.standard.bool(forKey: "hideOnDeactivate") {
+        didSet { UserDefaults.standard.set(hideOnDeactivate, forKey: "hideOnDeactivate") }
+    }
+
     private var appsByID: [String: AppItem] = [:]
 
     private let saveURL: URL = {
@@ -102,7 +111,7 @@ final class LauncherStore: ObservableObject {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: app.url, configuration: config) { _, _ in }
-        onHide?()
+        if hideAfterLaunch { onHide?() }
     }
 
     func launchFirstResult() {
@@ -111,7 +120,6 @@ final class LauncherStore: ObservableObject {
 
     func revealInFinder(_ app: AppItem) {
         NSWorkspace.shared.activateFileViewerSelecting([app.url])
-        onHide?()
     }
 
     /// Переложить приложение в папку (из любой другой папки).
