@@ -76,3 +76,12 @@
 "Delete all folders?" = "Delete all folders?";
 "Apps return to the main grid. This can’t be undone." = "Apps return to the main grid. This can’t be undone.";
 "Cancel" = "Cancel";
+"Move to Trash" = "Move to Trash";
+"Move “%@” to the Trash?" = "Move “%@” to the Trash?";
+"You can put it back from the Trash in Finder." = "You can put it back from the Trash in Finder.";
+"Cannot Move to Trash" = "Cannot Move to Trash";
+"OK" = "OK";
+"“%@” is open. Quit it, then try again." = "“%@” is open. Quit it, then try again.";
+"“%@” is part of macOS and can’t be moved to the Trash." = "“%@” is part of macOS and can’t be moved to the Trash.";
+"Cannot move “%@” to the Trash: %@" = "Cannot move “%@” to the Trash: %@";
+"Unknown error" = "Unknown error";

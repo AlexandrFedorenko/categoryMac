@@ -42,8 +42,38 @@ struct LauncherView: View {
             }
         }
         .animation(.easeOut(duration: 0.16), value: store.openFolderID)
+        .alert(
+            trashTitle,
+            isPresented: Binding(
+                get: { store.appPendingTrash != nil },
+                set: { if !$0 { store.appPendingTrash = nil } }
+            ),
+            presenting: store.appPendingTrash
+        ) { _ in
+            Button("Move to Trash", role: .destructive) {
+                Task { await store.confirmTrash() }
+            }
+            Button("Cancel", role: .cancel) { store.appPendingTrash = nil }
+        } message: { _ in
+            Text("You can put it back from the Trash in Finder.")
+        }
+        .alert(
+            "Cannot Move to Trash",
+            isPresented: Binding(
+                get: { store.trashError != nil },
+                set: { if !$0 { store.trashError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { store.trashError = nil }
+        } message: {
+            Text(store.trashError ?? "")
+        }
         .onChange(of: store.presentationID) { isSearchFocused = true }
         .onAppear { isSearchFocused = true }
+    }
+
+    private var trashTitle: String {
+        String(localized: "Move “\(store.appPendingTrash?.name ?? "")” to the Trash?")
     }
 
     // MARK: - Header

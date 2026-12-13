@@ -41,12 +41,20 @@ final class LauncherStore: ObservableObject {
     var isEditingFolderName = false
     /// The item being dragged inside the launcher, set when a drag starts.
     private(set) var draggedItem: GridItemID?
+    /// An app waiting for the user to confirm moving it to the Trash.
+    @Published var appPendingTrash: AppItem?
+    /// Why the last attempt to move an app to the Trash failed.
+    @Published var trashError: String?
 
     let settings: AppSettings
     /// Called when the store wants the window hidden (after launching an app, on Escape).
     var onRequestHide: (() -> Void)?
     /// Opens an application. Replaceable in tests.
     var openApplication: @MainActor (AppItem) -> Void = LauncherStore.openWithWorkspace
+    /// Moves an application to the Trash. Replaceable in tests.
+    var trashApplication: @MainActor (AppItem) async throws -> Void = { try await AppTrash.trash($0) }
+    /// Whether an application may be moved to the Trash. Replaceable in tests.
+    var canTrashApplication: (AppItem) -> Bool = AppTrash.canTrash
 
     var folders: [Folder] { layout.folders }
 
@@ -156,6 +164,52 @@ final class LauncherStore: ObservableObject {
 
     func revealInFinder(_ app: AppItem) {
         NSWorkspace.shared.activateFileViewerSelecting([app.url])
+    }
+
+    // MARK: - Trash
+
+    func canTrash(_ app: AppItem) -> Bool {
+        canTrashApplication(app)
+    }
+
+    /// Asks for confirmation before moving an app to the Trash.
+    func requestTrash(_ app: AppItem) {
+        guard canTrash(app) else { return }
+        appPendingTrash = app
+    }
+
+    /// ⌘⌫: move the selected app to the Trash (after confirmation).
+    func requestTrashForSelection() {
+        guard case .app(let appID)? = selection, let app = appsByID[appID] else { return }
+        requestTrash(app)
+    }
+
+    /// Moves the confirmed app to the Trash. The app keeps its place in the layout, so it
+    /// returns to the same folder if it is put back from the Trash.
+    func confirmTrash() async {
+        guard let app = appPendingTrash else { return }
+        appPendingTrash = nil
+        await moveToTrash(app)
+    }
+
+    /// An app dragged onto the Trash in the Dock goes there right away, as in Finder.
+    func trashDroppedOnDock(_ app: AppItem) {
+        guard canTrash(app) else { return }
+        Task { await moveToTrash(app) }
+    }
+
+    func moveToTrash(_ app: AppItem) async {
+        do {
+            try await trashApplication(app)
+        } catch is CancellationError {
+            return
+        } catch {
+            trashError = error.localizedDescription
+            return
+        }
+        if selection == .app(app.id) { selection = nil }
+        apps.removeAll { $0.id == app.id }
+        reload()
     }
 
     func openFolder(_ folderID: UUID, selectingFirstApp: Bool = false) {

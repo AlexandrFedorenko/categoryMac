@@ -22,7 +22,8 @@ macOS 26 replaced Launchpad with the Apps view in Spotlight, so you can no longe
 applications into folders. CategoryMac brings that back: every installed app in one grid,
 with folders you arrange yourself, instant search, and a global shortcut.
 
-It is a native SwiftUI app. It needs no special permissions and makes no network requests.
+It is a native SwiftUI app. It makes no network requests and needs no special permissions
+(it asks to control Finder only when you delete an app you don't own, such as an App Store app).
 
 ## Features
 
@@ -33,6 +34,9 @@ It is a native SwiftUI app. It needs no special permissions and makes no network
 - **Your own order.** Drag an icon to the edge of another to place it there, in the main grid
   and inside folders. Folders can be moved too. **Sort Alphabetically** restores the default.
 - **Automatic sorting.** One click sorts apps into folders by their App Store category.
+- **Delete apps like in Finder.** Drag an icon onto the Trash in the Dock, or choose
+  **Move to Trash** from its context menu (<kbd>⌘ ⌫</kbd> for the selected app).
+  Apps that belong to macOS can't be deleted.
 - **Search.** Start typing to filter by app name, category or folder name. The best match is
   selected, so Return opens it.
 - **Keyboard navigation.** Arrow keys move the selection, Return opens the app or folder,

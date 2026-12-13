@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// An app icon with its name. Click to launch, drag to rearrange, right-click for more.
+/// An app icon with its name. Click to launch, drag to rearrange (or to the Trash in the Dock),
+/// right-click for more.
 struct AppTile: View {
     @ObservedObject var store: LauncherStore
     let app: AppItem
@@ -25,8 +26,8 @@ struct AppTile: View {
         .dropIndicator(dropZone)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
-        .onTapGesture { store.launch(app) }
-        .launcherDraggable(item, store: store) { icon }
+        // Click to launch; drag to rearrange or onto the Trash in the Dock.
+        .overlay(AppDragSource(store: store, app: app) { store.launch(app) })
         .modifier(TileDropTarget(store: store, target: item, context: dropContext, zone: $dropZone))
         .animation(.easeOut(duration: 0.12), value: dropZone)
         .contextMenu { contextMenu }
@@ -60,6 +61,9 @@ struct AppTile: View {
         }
         Divider()
         Button("Show in Finder") { store.revealInFinder(app) }
+        Divider()
+        Button("Move to Trash", role: .destructive) { store.requestTrash(app) }
+            .disabled(!store.canTrash(app))
     }
 }
 

@@ -33,9 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = Int(event.keyCode)
-            let hasModifiers = !event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             let handled = MainActor.assumeIsolated {
-                self?.handleKey(keyCode, hasModifiers: hasModifiers) ?? false
+                self?.handleKey(keyCode, modifiers: modifiers) ?? false
             }
             return handled ? nil : event
         }
@@ -98,9 +98,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Keyboard
 
-    /// Arrow keys, Return and Escape in the launcher window.
-    private func handleKey(_ keyCode: Int, hasModifiers: Bool) -> Bool {
-        guard window.isKeyWindow, !hasModifiers else { return false }
+    /// Arrow keys, Return, Escape and ⌘⌫ in the launcher window.
+    private func handleKey(_ keyCode: Int, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard window.isKeyWindow, window.attachedSheet == nil else { return false }
+        // ⌘⌫ moves the selected app to the Trash, like in Finder. While searching it edits the text.
+        if keyCode == kVK_Delete, modifiers == .command {
+            guard store.search.isEmpty, !store.isEditingFolderName, store.selection != nil else { return false }
+            store.requestTrashForSelection()
+            return true
+        }
+        guard modifiers.subtracting(.shift).isEmpty else { return false }
         switch keyCode {
         case kVK_Escape:
             store.handleEscape()

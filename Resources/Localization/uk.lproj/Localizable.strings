@@ -76,3 +76,12 @@
 "Delete all folders?" = "Видалити всі папки?";
 "Apps return to the main grid. This can’t be undone." = "Програми повернуться до загальної сітки. Цю дію не можна скасувати.";
 "Cancel" = "Скасувати";
+"Move to Trash" = "Перемістити в кошик";
+"Move “%@” to the Trash?" = "Перемістити «%@» у кошик?";
+"You can put it back from the Trash in Finder." = "Його можна повернути з кошика у Finder.";
+"Cannot Move to Trash" = "Не вдалося перемістити в кошик";
+"OK" = "OK";
+"“%@” is open. Quit it, then try again." = "«%@» зараз відкрито. Закрийте його та спробуйте знову.";
+"“%@” is part of macOS and can’t be moved to the Trash." = "«%@» входить до macOS, його не можна перемістити в кошик.";
+"Cannot move “%@” to the Trash: %@" = "Не вдалося перемістити «%@» у кошик: %@";
+"Unknown error" = "Невідома помилка";

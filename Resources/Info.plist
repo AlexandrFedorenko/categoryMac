@@ -47,6 +47,8 @@
             </array>
         </dict>
     </array>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>CategoryMac asks Finder to move apps you don’t own (such as App Store apps) to the Trash. Finder then asks for your password.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>

@@ -76,3 +76,12 @@
 "Delete all folders?" = "Удалить все папки?";
 "Apps return to the main grid. This can’t be undone." = "Приложения вернутся в общую сетку. Это действие нельзя отменить.";
 "Cancel" = "Отмена";
+"Move to Trash" = "Переместить в корзину";
+"Move “%@” to the Trash?" = "Переместить «%@» в корзину?";
+"You can put it back from the Trash in Finder." = "Его можно вернуть из корзины в Finder.";
+"Cannot Move to Trash" = "Не удалось переместить в корзину";
+"OK" = "OK";
+"“%@” is open. Quit it, then try again." = "«%@» сейчас открыто. Закройте его и попробуйте снова.";
+"“%@” is part of macOS and can’t be moved to the Trash." = "«%@» входит в macOS, его нельзя переместить в корзину.";
+"Cannot move “%@” to the Trash: %@" = "Не удалось переместить «%@» в корзину: %@";
+"Unknown error" = "Неизвестная ошибка";
